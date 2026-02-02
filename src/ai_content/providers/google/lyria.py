@@ -182,6 +182,25 @@ class GoogleLyriaProvider:
         # Combine audio chunks
         audio_data = b"".join(audio_chunks)
 
+        # Create proper WAV file with header
+        import wave
+        import io
+        
+        # Lyria outputs 48kHz, 16-bit, stereo PCM
+        sample_rate = 48000
+        channels = 2
+        sample_width = 2  # 16-bit
+        
+        # Create WAV file in memory first
+        wav_buffer = io.BytesIO()
+        with wave.open(wav_buffer, 'wb') as wav_file:
+            wav_file.setnchannels(channels)
+            wav_file.setsampwidth(sample_width)
+            wav_file.setframerate(sample_rate)
+            wav_file.writeframes(audio_data)
+        
+        wav_data = wav_buffer.getvalue()
+
         # Save if output path provided
         file_path = None
         if output_path:
@@ -192,7 +211,7 @@ class GoogleLyriaProvider:
             file_path = output_dir / f"lyria_{timestamp}.wav"
 
         file_path.parent.mkdir(parents=True, exist_ok=True)
-        file_path.write_bytes(audio_data)
+        file_path.write_bytes(wav_data)
 
         logger.info(f"✅ Lyria: Saved to {file_path}")
 
@@ -201,7 +220,7 @@ class GoogleLyriaProvider:
             provider=self.name,
             content_type="music",
             file_path=file_path,
-            data=audio_data,
+            data=wav_data,
             duration_seconds=duration_seconds,
             metadata={
                 "bpm": bpm,
